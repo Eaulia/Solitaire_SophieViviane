@@ -4,8 +4,6 @@ VERIFICATION.PY - lES VERIFICATIONS DANS JEU
 ----------------------------------------------------
 """
 
-from verification import Verif  # Importation de la classe Verif
-
 class Verif:
     def __init__(self, jeu):
         # récupère le jeu pour accéder aux colonnes et fondations

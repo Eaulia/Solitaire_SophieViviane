@@ -38,7 +38,7 @@ class Carte:
         return self.couleur
 
     def est_rouge(self):
-        return self.get_couleur() == ("Coeur" or "Carreau")
+        return self.get_couleur() in ("Coeur", "Carreau")
 
     def get_nom_img(self):
         return f"cartes/{self.get_couleur}/{self.valeur}_{self.get_couleur}.gif"

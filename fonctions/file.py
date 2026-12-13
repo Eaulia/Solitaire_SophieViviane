@@ -1,7 +1,7 @@
 """
 File (version 0)
 Auteur : Le cours pptx/M.Rossier
-Date : 21/11/2026
+Date : 13/12/2026
 Le fichier File du cours
 Entrée : élément à enfiler avec la fonction enfiler()
 Résultat : file contenant les éléments ajoutés, consultés ou retirés
@@ -39,3 +39,13 @@ class File:
             while not self.entree.est_vide():
                 self.sorties.empiler(self.entree.depiler())
         return self.sorties.sommet()
+
+    def derniere(self):
+        """
+        Retourne le dernier élément de la file sans le retirer
+        """
+        derniere = None
+        for _ in range(self.taille()):
+            derniere = self.defiler()
+            self.enfiler(derniere)
+        return derniere

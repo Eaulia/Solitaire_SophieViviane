@@ -5,7 +5,6 @@ TALON.PY - Wui le talon
 """
 
 from fonctions.file import File
-from fonctions.pile import Pile
 from exceptions import FileVideError
 
 class Talon:
@@ -13,8 +12,8 @@ class Talon:
         self.talon = File()
 
     def est_vide(self):
-        self.talon.est_vide()
-
+        return self.talon.est_vide()
+    
     def ajouter(self, carte):
         self.talon.enfiler(carte)
 

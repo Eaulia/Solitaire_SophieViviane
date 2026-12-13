@@ -5,7 +5,7 @@ JEU.PY - Mise en place + pioche
 
 Jeu (version 0)
 Auteur : Sophie
-Date : 23/11/2026
+Date : 13/12/2026
 Le fichier Jeu permet de créer et
 de gérer le jeu Solitaire
 Entrée : 52 cartes avec leurs valeurs et leurs couleurs/fondations
@@ -23,6 +23,9 @@ from fonctions.pile import Pile       # importation de la classe Pile
 from game.colonne import Colonne # importation de la classe Colonne
 import random               # module le mélange de carte
 from game.talon import Talon         # importation de la classe Talon
+from fonctions.file import File     # importation de la classe File
+from verification import Verif      # importation de la classe Verif
+from game.action import Action      # importation de la classe Action
 
 class Jeu:
     def __init__(self):
@@ -30,6 +33,10 @@ class Jeu:
         self.couleurs = ["Coeur", "Carreau", "Trefle", "Pique"]
         self.pioche = Pile()
         self.colonnes = [Colonne() for _ in range(7)]
+        self.talon = Talon()
+        self.fondations = [File() for _ in range(4)]
+        self.verification = Verif(self)
+        self.historique = Pile()
 
     def creer_paquet(self):
         """
@@ -59,21 +66,144 @@ class Jeu:
             col.ajouter_visible(carte) #derniere carte visible
 
     def retourner_talon(self):
+        """
+        Remet les cartes du talon dans la pioche
+        """
         p = Pile()
-        while not Talon().talon.est_vide():
-            p.empiler(Talon().talon.defiler())
+        while not self.talon.est_vide():
+            p.empiler(self.talon.talon.defiler())
         while not p.est_vide():
             carte = p.depiler()
             carte.set_etat(False)
-            return self.pioche.empiler(carte)
+            self.pioche.empiler(carte)
         
     def piocher(self):
         """
-        Piocher des cartes
+        Pioche jusqu'à trois cartes et les ajoute au talon
         """
+        # si pioche vide alors talon dans la pioche
         if self.pioche.est_vide():
-            self.retourner_talon()
-        else:
-            carte = self.pioche.depiler()
-            carte.set_etat(True)
-            Talon().talon.enfiler(carte)
+            # vérifie que le talon contient des cartes
+            if not self.talon.est_vide():
+                self.retourner_talon()
+            return
+        for _ in range(3):      #3 cartes max
+            # arrête si pioche vide
+            if self.pioche.est_vide():
+                break
+            carte = self.pioche.depiler()   #retire une carte de la pioche
+            carte.set_etat(True)    #retourne la carte face visible
+            self.talon.ajouter(carte)   #ajoute la carte au talon
+
+    def deplacer_vers_fondation(self, indice_colonne, indice_fondation):
+        """
+        Déplace la dernière carte visible d'une colonne vers une fondation
+        """
+        colonne = self.colonnes[indice_colonne]     #récupère la colonne choisie
+        fondation = self.fondations[indice_fondation]       #récupère la fondation choisie
+        # vérifie que la colonne contient au moins une carte visible
+        if colonne.visibles.est_vide():
+            return False
+        carte = colonne.derniere_visible()
+        #vérifie si le déplacement vers la fondation est autorisé
+        if not self.verification.peut_ajouter_fondation(carte, indice_fondation):
+            return False
+        suite = colonne.retirer_suite(carte)    #retire la carte de la colonne
+        fondation.enfiler(suite.defiler())      #ajoute la carte à la fondation
+        colonne.retourner_si_besoin()   #retourne une carte cachée si la colonne est vide
+        self.enregistrer_action(
+            "colonne_fondation",
+            carte,
+            indice_colonne,
+            indice_fondation
+        )
+        return True
+
+    def deplacer_talon_vers_fondation(self, indice_fondation):
+        """
+        Déplace la dernière carte du talon vers une fondation
+        """
+        if self.talon.est_vide():   #vérifie que le talon contient une carte
+            return False
+        fondation = self.fondations[indice_fondation]   #récupère la fondation choisie
+        carte = self.talon.derniere()   #récupère la dernière carte du talon sans la retirer
+        # vérifie si la carte peut rejoindre cette fondation
+        if not self.verification.peut_ajouter_fondation(carte, indice_fondation):
+            return False
+        carte = self.talon.retirer_derniere()   #retire la carte du talon
+        fondation.enfiler(carte)    #ajoute la carte à la fondation
+        self.enregistrer_action(
+            "talon_fondation",
+            carte,
+            "talon",
+            indice_fondation
+        )
+        return True
+
+    def deplacer_vers_colonne(self, indice_depart, carte, indice_arrivee):
+        """
+        Déplace une carte ou une suite de cartes entre deux colonnes
+        """
+        if indice_depart == indice_arrivee:
+            return False
+        depart = self.colonnes[indice_depart]
+        arrivee = self.colonnes[indice_arrivee]
+        if not self.verification.peut_deplacer_vers_colonne(carte, indice_arrivee):
+            return False
+        # retire la carte choisie et toutes les cartes situées après elle
+        suite = depart.retirer_suite(carte)
+        while not suite.est_vide():     #carte un à un vers colonne d'arriver
+            carte_deplacee = suite.defiler()
+            arrivee.ajouter_visible(carte_deplacee)
+        #révèle une carte cachée si la colonne de départ est vide
+        depart.retourner_si_besoin()
+        self.enregistrer_action(
+            "colonne_colonne",
+            carte,
+            indice_depart,
+            indice_arrivee
+        )
+        return True
+
+    def deplacer_talon_vers_colonne(self, indice_colonne):
+        """
+        Déplace la dernière carte du talon vers une colonne
+        """
+        if self.talon.est_vide():
+            return False
+        colonne = self.colonnes[indice_colonne]
+        carte = self.talon.derniere()
+        if not self.verification.peut_deplacer_vers_colonne(carte, indice_colonne):      #vérifie si le déplacement est autorisé
+            return False
+        carte = self.talon.retirer_derniere()
+        colonne.ajouter_visible(carte)
+        #enregistrer le mouvement dans l'historique
+        action = Action("talon_colonne", carte, "talon", indice_colonne)
+        self.historique.empiler(action)
+        self.enregistrer_action(
+            "talon_colonne",
+            carte,
+            "talon",
+            indice_colonne
+        )
+        return True
+
+    def retourner_talon(self):
+        """
+        Remet les cartes du talon dans la pioche
+        """
+        # pile temporaire pour inversé ordre carte
+        p = Pile()
+        while not self.talon.est_vide():    #enlever du talon et go pile temp
+            p.empiler(self.talon.retirer_derniere())
+        while not p.est_vide():     #replace les cartes dans la pioche
+            carte = p.depiler()
+            carte.set_etat(False)   #retourne les cartes face cachée
+            self.pioche.empiler(carte)      #ajoute la carte dans la pioche
+
+    def enregistrer_action(self, type_action, carte, depart, arrivee):
+        """
+        Enregistre un déplacement dans l'historique.
+        """
+        action = Action(type_action, carte, depart, arrivee)
+        self.historique.empiler(action)

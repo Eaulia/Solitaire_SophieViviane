@@ -69,13 +69,14 @@ class Jeu:
         """
         Remet les cartes du talon dans la pioche
         """
+        # pile temporaire pour inversé ordre carte
         p = Pile()
-        while not self.talon.est_vide():
-            p.empiler(self.talon.talon.defiler())
-        while not p.est_vide():
+        while not self.talon.est_vide():    #enlever du talon et go pile temp
+            p.empiler(self.talon.retirer_premiere())
+        while not p.est_vide():     #replace les cartes dans la pioche
             carte = p.depiler()
-            carte.set_etat(False)
-            self.pioche.empiler(carte)
+            carte.set_etat(False)   #retourne les cartes face cachée
+            self.pioche.empiler(carte)      #ajoute la carte dans la pioche
         
     def piocher(self):
         """
@@ -178,8 +179,6 @@ class Jeu:
         carte = self.talon.retirer_derniere()
         colonne.ajouter_visible(carte)
         #enregistrer le mouvement dans l'historique
-        action = Action("talon_colonne", carte, "talon", indice_colonne)
-        self.historique.empiler(action)
         self.enregistrer_action(
             "talon_colonne",
             carte,
@@ -188,22 +187,19 @@ class Jeu:
         )
         return True
 
-    def retourner_talon(self):
-        """
-        Remet les cartes du talon dans la pioche
-        """
-        # pile temporaire pour inversé ordre carte
-        p = Pile()
-        while not self.talon.est_vide():    #enlever du talon et go pile temp
-            p.empiler(self.talon.retirer_derniere())
-        while not p.est_vide():     #replace les cartes dans la pioche
-            carte = p.depiler()
-            carte.set_etat(False)   #retourne les cartes face cachée
-            self.pioche.empiler(carte)      #ajoute la carte dans la pioche
-
     def enregistrer_action(self, type_action, carte, depart, arrivee):
         """
         Enregistre un déplacement dans l'historique.
         """
         action = Action(type_action, carte, depart, arrivee)
         self.historique.empiler(action)
+
+    def est_gagne(self):
+        """
+        Vérifie si les quatre fondations contiennent
+        chacune treize cartes.
+        """
+        for fondation in self.fondations:
+            if fondation.taille() != 13:
+                return False
+        return True

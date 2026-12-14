@@ -33,4 +33,11 @@ class Talon:
         for _ in range(self.talon.taille()-1):
             self.talon.enfiler(self.talon.defiler())
         return self.talon.defiler()
-    
+
+    def retirer_premiere(self):
+        """
+        Retire la première carte du talon.
+        """
+        if self.est_vide():
+            raise FileVideError("Le Talon est vide")
+        return self.talon.defiler()

@@ -41,7 +41,7 @@ class Carte:
         return self.get_couleur() in ("Coeur", "Carreau")
 
     def get_nom_img(self):
-        return f"cartes/{self.get_couleur}/{self.valeur}_{self.get_couleur}.gif"
+        return f"cartes/{self.get_couleur()}/{self.valeur}_{self.get_couleur()}.gif"
 
     def est_visible(self):
         """

@@ -96,7 +96,7 @@ class Jeu:
             carte.set_etat(True)    #retourne la carte face visible
             self.talon.ajouter(carte)   #ajoute la carte au talon
 
-    def deplacer_vers_fondation(self, indice_colonne, indice_fondation):
+    def deplacer_vers_fondation(self, indice_colonne, indice_fondation, carte_retournee):
         """
         Déplace la dernière carte visible d'une colonne vers une fondation
         """
@@ -111,12 +111,13 @@ class Jeu:
             return False
         suite = colonne.retirer_suite(carte)    #retire la carte de la colonne
         fondation.enfiler(suite.defiler())      #ajoute la carte à la fondation
-        colonne.retourner_si_besoin()   #retourne une carte cachée si la colonne est vide
+        carte_retournee = colonne.retourner_si_besoin()   #retourne une carte cachée si la colonne est vide
         self.enregistrer_action(
             "colonne_fondation",
             carte,
             indice_colonne,
-            indice_fondation
+            indice_fondation,
+            carte_retournee
         )
         return True
 
@@ -141,7 +142,7 @@ class Jeu:
         )
         return True
 
-    def deplacer_vers_colonne(self, indice_depart, carte, indice_arrivee):
+    def deplacer_vers_colonne(self, indice_depart, carte, indice_arrivee, carte_retournee):
         """
         Déplace une carte ou une suite de cartes entre deux colonnes
         """
@@ -156,13 +157,14 @@ class Jeu:
         while not suite.est_vide():     #carte un à un vers colonne d'arriver
             carte_deplacee = suite.defiler()
             arrivee.ajouter_visible(carte_deplacee)
-        #révèle une carte cachée si la colonne de départ est vide
-        depart.retourner_si_besoin()
+        #retourne une carte caché si nécessaire
+        carte_retournee = depart.retourner_si_besoin()
         self.enregistrer_action(
             "colonne_colonne",
             carte,
             indice_depart,
-            indice_arrivee
+            indice_arrivee,
+            carte_retournee
         )
         return True
 
@@ -187,11 +189,11 @@ class Jeu:
         )
         return True
 
-    def enregistrer_action(self, type_action, carte, depart, arrivee):
+    def enregistrer_action(self, type_action, carte, depart, arrivee, carte_retournee=None):
         """
         Enregistre un déplacement dans l'historique.
         """
-        action = Action(type_action, carte, depart, arrivee)
+        action = Action(type_action, carte, depart, arrivee, carte_retournee)
         self.historique.empiler(action)
 
     def est_gagne(self):

@@ -70,11 +70,14 @@ class Colonne:
     def retourner_si_besoin(self):
         """
         Retourne la carte si toutes les cartes visibles ont ete deplacees
+        Retourne la carte retournée, ou None si aucune carte n'a été retournée.
         """
         if self.visibles.est_vide() and not self.cachees.est_vide():
             carte = self.cachees.depiler()
             carte.set_etat(True)
             self.visibles.enfiler(carte)
+            return carte
+        return None
 
     def __repr__(self) -> str:
         texte = "[??]" * self.cachees.taille()

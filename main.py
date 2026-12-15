@@ -19,6 +19,7 @@ if __name__ == "__main__":
     m.debut_jeu()
     for i, colonne in enumerate(m.colonnes(), start=1):
         print(f"Colonne {i} : {colonne}")
+    m.annuler()
 
-    print("TEST TALON")
-    print(m.test_talon())
+    #print("TEST TALON")
+    #print(m.test_talon())

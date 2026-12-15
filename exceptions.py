@@ -24,3 +24,7 @@ class CarteCacheeError(Exception):
 class BooleenError(Exception):
     """si ce n'est pas du type booleen"""
     pass
+
+class AnnulationError(Exception):
+    """si on tente d'annuler alors qu'il n'y a aucun coup avant"""
+    pass

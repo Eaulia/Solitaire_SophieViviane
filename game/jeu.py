@@ -23,9 +23,11 @@ from fonctions.pile import Pile       # importation de la classe Pile
 from game.colonne import Colonne # importation de la classe Colonne
 import random               # module le mélange de carte
 from game.talon import Talon         # importation de la classe Talon
+from game.fondation import Fondation # importation de la classe Fondation
 from fonctions.file import File     # importation de la classe File
 from verification import Verif      # importation de la classe Verif
 from game.action import Action      # importation de la classe Action
+from exceptions import MouvementInvalideError, CarteCacheeError, AnnulationError
 
 class Jeu:
     def __init__(self):
@@ -34,7 +36,7 @@ class Jeu:
         self.pioche = Pile()
         self.colonnes = [Colonne() for _ in range(7)]
         self.talon = Talon()
-        self.fondations = [File() for _ in range(4)]
+        self.fondations = [Fondation() for _ in range(4)]
         self.verification = Verif(self)
         self.historique = Pile()
 
@@ -96,7 +98,7 @@ class Jeu:
             carte.set_etat(True)    #retourne la carte face visible
             self.talon.ajouter(carte)   #ajoute la carte au talon
 
-    def deplacer_vers_fondation(self, indice_colonne, indice_fondation, carte_retournee):
+    def deplacer_vers_fondation(self, indice_colonne, indice_fondation):
         """
         Déplace la dernière carte visible d'une colonne vers une fondation
         """
@@ -104,13 +106,13 @@ class Jeu:
         fondation = self.fondations[indice_fondation]       #récupère la fondation choisie
         # vérifie que la colonne contient au moins une carte visible
         if colonne.visibles.est_vide():
-            return False
+            return MouvementInvalideError("Cette colonne n'a aucune carte visible")
         carte = colonne.derniere_visible()
         #vérifie si le déplacement vers la fondation est autorisé
         if not self.verification.peut_ajouter_fondation(carte, indice_fondation):
-            return False
+            raise MouvementInvalideError("Cette carte ne peut pas aller sur cette fondation")
         suite = colonne.retirer_suite(carte)    #retire la carte de la colonne
-        fondation.enfiler(suite.defiler())      #ajoute la carte à la fondation
+        fondation.ajouter(suite.defiler())      #ajoute la carte à la fondation
         carte_retournee = colonne.retourner_si_besoin()   #retourne une carte cachée si la colonne est vide
         self.enregistrer_action(
             "colonne_fondation",
@@ -119,39 +121,39 @@ class Jeu:
             indice_fondation,
             carte_retournee
         )
-        return True
 
     def deplacer_talon_vers_fondation(self, indice_fondation):
         """
         Déplace la dernière carte du talon vers une fondation
         """
         if self.talon.est_vide():   #vérifie que le talon contient une carte
-            return False
+            raise MouvementInvalideError("Le talon est vide")
         fondation = self.fondations[indice_fondation]   #récupère la fondation choisie
         carte = self.talon.derniere()   #récupère la dernière carte du talon sans la retirer
         # vérifie si la carte peut rejoindre cette fondation
         if not self.verification.peut_ajouter_fondation(carte, indice_fondation):
-            return False
+            raise MouvementInvalideError("Cette carte ne peut pas aller sur cette fondation")
         carte = self.talon.retirer_derniere()   #retire la carte du talon
-        fondation.enfiler(carte)    #ajoute la carte à la fondation
+        fondation.ajouter(carte)    #ajoute la carte à la fondation
         self.enregistrer_action(
             "talon_fondation",
             carte,
             "talon",
             indice_fondation
         )
-        return True
 
-    def deplacer_vers_colonne(self, indice_depart, carte, indice_arrivee, carte_retournee):
+    def deplacer_vers_colonne(self, indice_depart, carte, indice_arrivee):
         """
         Déplace une carte ou une suite de cartes entre deux colonnes
         """
+        if not carte.est_visible():
+            raise CarteCacheeError("Cette carte est face cachée")
         if indice_depart == indice_arrivee:
-            return False
+            raise MouvementInvalideError("Choisis une autre colonne")
         depart = self.colonnes[indice_depart]
         arrivee = self.colonnes[indice_arrivee]
         if not self.verification.peut_deplacer_vers_colonne(carte, indice_arrivee):
-            return False
+            raise MouvementInvalideError("Il faut une valeur juste en dessous et une couleur opposée")
         # retire la carte choisie et toutes les cartes situées après elle
         suite = depart.retirer_suite(carte)
         while not suite.est_vide():     #carte un à un vers colonne d'arriver
@@ -166,18 +168,17 @@ class Jeu:
             indice_arrivee,
             carte_retournee
         )
-        return True
 
     def deplacer_talon_vers_colonne(self, indice_colonne):
         """
         Déplace la dernière carte du talon vers une colonne
         """
         if self.talon.est_vide():
-            return False
+            raise MouvementInvalideError("Le talon est vide")
         colonne = self.colonnes[indice_colonne]
         carte = self.talon.derniere()
         if not self.verification.peut_deplacer_vers_colonne(carte, indice_colonne):      #vérifie si le déplacement est autorisé
-            return False
+            raise MouvementInvalideError("Il faut une valeur juste en dessous et une couleur opposée")
         carte = self.talon.retirer_derniere()
         colonne.ajouter_visible(carte)
         #enregistrer le mouvement dans l'historique
@@ -187,7 +188,6 @@ class Jeu:
             "talon",
             indice_colonne
         )
-        return True
 
     def enregistrer_action(self, type_action, carte, depart, arrivee, carte_retournee=None):
         """
@@ -205,3 +205,40 @@ class Jeu:
             if fondation.taille() != 13:
                 return False
         return True
+
+    def annuler(self):
+        """
+        Annule le dernier coup 
+        """
+        if self.historique.est_vide():
+            raise AnnulationError("Aucun coup à annuler ):")
+
+        action:Action = self.historique.depiler()
+        carte = action.carte
+
+        if action.type_action == "colonne_colonne":
+            depart = self.colonnes[action.depart]
+            arrivee = self.colonnes[action.arrivee]
+            suite = arrivee.retirer_suite(carte) 
+            if action.carte_retournee is not None:
+                depart.recacher_derniere()      
+            while not suite.est_vide():
+                depart.ajouter_visible(suite.defiler())
+
+        elif action.type_action == "colonne_fondation":
+            depart = self.colonnes[action.depart]
+            fondation = self.fondations[action.arrivee]
+            carte = fondation.retirer_derniere()
+            if action.carte_retournee is not None:
+                depart.recacher_derniere()
+            depart.ajouter_visible(carte)
+
+        elif action.type_action == "talon_colonne":
+            arrivee = self.colonnes[action.arrivee]
+            arrivee.retirer_suite(carte)                
+            self.talon.ajouter(carte)
+
+        elif action.type_action == "talon_fondation":
+            fondation = self.fondations[action.arrivee]
+            carte = fondation.retirer_derniere()
+            self.talon.ajouter(carte)

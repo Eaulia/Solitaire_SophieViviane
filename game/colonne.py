@@ -79,6 +79,14 @@ class Colonne:
             return carte
         return None
 
+    def recacher_derniere(self):
+        """
+        Remet en face caché la carte qui venait d'etre retournée
+        """
+        carte = self.visibles.defiler()
+        carte.set_etat(False)
+        self.cachees.empiler(carte)
+
     def __repr__(self) -> str:
         texte = "[??]" * self.cachees.taille()
         for _ in range(self.visibles.taille()):

@@ -39,13 +39,3 @@ class File:
             while not self.entree.est_vide():
                 self.sorties.empiler(self.entree.depiler())
         return self.sorties.sommet()
-
-    def derniere(self):
-        """
-        Retourne le dernier élément de la file sans le retirer
-        """
-        derniere = None
-        for _ in range(self.taille()):
-            derniere = self.defiler()
-            self.enfiler(derniere)
-        return derniere

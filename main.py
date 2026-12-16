@@ -2,24 +2,19 @@
 ----------------------------------------------------
 MAIN.PY - Demarrer le jeu
 ----------
-Auteur : Viviane 
-Date : 23/11/2026
+Auteur : Viviane & Sophie
+Date : 16/12/2026
 Commentaires :
 - Ca sert pas à grand chose la j'utilise juste en test mdrr :')
+- Ca affiche l'interface mtn tkt :D ??
 ----------------------------------------------------
 """
 
-from game.menu import Menu
-from game.talon import Talon
+from interface import SolitaireInterface
 
 if __name__ == "__main__":
-    m = Menu()
+    # Création de l'interface
+    interface = SolitaireInterface()
 
-    print("TEST COLONNES")
-    m.debut_jeu()
-    for i, colonne in enumerate(m.colonnes(), start=1):
-        print(f"Colonne {i} : {colonne}")
-    m.annuler()
-
-    #print("TEST TALON")
-    #print(m.test_talon())
+    # Lancement de la fenêtre
+    interface.lancer()

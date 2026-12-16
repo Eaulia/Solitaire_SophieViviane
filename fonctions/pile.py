@@ -34,3 +34,9 @@ class Pile:
         if self.est_vide():
             raise PileVideError
         return self.p.pop()
+
+    def elements(self):
+        """
+        Retourne les éléments de la pile sans les retirer.
+        """
+        return tuple(self.p)

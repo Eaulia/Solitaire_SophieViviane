@@ -39,3 +39,12 @@ class File:
             while not self.entree.est_vide():
                 self.sorties.empiler(self.entree.depiler())
         return self.sorties.sommet()
+
+    def elements(self):
+        """
+        Retourne les éléments de la file dans leur ordre normal,
+        sans les retirer.
+        """
+        elements_sorties = tuple(reversed(self.sorties.elements()))     #sorties sont dans l'ordre inverse
+        elements_entree = self.entree.elements()        #entree sont dans l'ordre d'ajout
+        return elements_sorties + elements_entree

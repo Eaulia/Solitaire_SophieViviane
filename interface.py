@@ -7,25 +7,48 @@ INTERFACE.PY - Interface graphique du Solitaire
 import tkinter as tk
 from tkinter import messagebox
 from game.jeu import Jeu
+from game.carte import Carte
+from exceptions import MouvementInvalideError, CarteCacheeError, AnnulationError
+
+# ------------------------------------------------
+# DIMENSIONS : seule chose à modifier = la taille d'une carte
+# ------------------------------------------------
+LARGEUR = 130
+HAUTEUR = 181
+
+MARGE = int(LARGEUR * 0.15)                 # espace entre les cartes et les bords
+ESPACEMENT = LARGEUR + MARGE                # distance entre deux colonnes
+DECALAGE_CACHEE = int(HAUTEUR * 0.11)       # décalage des cartes face cachée
+DECALAGE_VISIBLE = int(HAUTEUR * 0.25)      # décalage des cartes face visible
+
+Y_HAUT = MARGE                              # ligne du haut (pioche, talon, fondations)
+Y_COLONNES = Y_HAUT + HAUTEUR + MARGE       # ligne des colonnes
+
+WIDTH = MARGE + 7 * ESPACEMENT              # 7 colonnes
+HEIGHT = Y_COLONNES + HAUTEUR * 3           # place pour de longues colonnes
 
 class SolitaireInterface:
     def __init__(self):
         #création de la fenêtre principale
         self.root = tk.Tk()
-        self.root.title("Solitaire")
-        self.root.geometry("1250x800")
-        self.root.minsize(1000, 700)
+        self.root.title("Solitaire Sophie et Viviane")
         self.root.configure(bg="#176B45")
         self.jeu = None     #création du jeu
-    
+
         self.images = {}    #images conservées
-        self.fond_carte = self.charger_image("cartes/fond_carte.gif")
-        self.selection = None   #carte actuellement sélectionnée
 
         # Couleurs de l'interface
         self.vert = "#176B45"
         self.blanc = "#FFFFFF"
-        
+        self.jaune = "#FFE066"      #messages d'erreur
+
+        self.dos_de_carte = self.charger_dos()      #None si l'image n'existe pas
+
+        self.zones = [] # zones cliquables
+        self.selection = None # en cours de glissement
+        self.drag_items = [] # image temporaire qui suit la souris
+        self.dernier = (0, 0)
+
         self.creer_interface()      #création de l'interface
         self.nouvelle_partie()      #lancement d'une nouvelle partie
 
@@ -39,16 +62,16 @@ class SolitaireInterface:
         titre = tk.Label(       #titre
             self.root,
             text="SOLITAIRE",
-            font=("Arial", 26, "bold"),
+            font=("Arial", 20, "bold"),
             bg=self.vert,
             fg=self.blanc
         )
-        titre.pack(pady=12)
+        titre.pack(pady=6)
         barre_boutons = tk.Frame(       #barre des boutons
             self.root,
             bg=self.vert
         )
-        barre_boutons.pack(pady=8)
+        barre_boutons.pack(pady=4)
         tk.Button(      #bouton pour piocher
             barre_boutons,
             text="Piocher",
@@ -61,122 +84,42 @@ class SolitaireInterface:
             width=15,
             command=self.nouvelle_partie
         ).pack(side="left", padx=5)
-        tk.Button(      #bouton pour désélectionner une carte
+        tk.Button(      #bouton pour annuler le dernier coup
             barre_boutons,
-            text="Désélectionner",
+            text="Annuler",
             width=15,
-            command=self.deselectionner
+            command=self.annuler
         ).pack(side="left", padx=5)
         self.label_message = tk.Label(      #message d'information
             self.root,
-            text="Sélectionne une carte pour commencer.",
+            text="Glisse une carte pour commencer.",
             font=("Arial", 11),
             bg=self.vert,
             fg=self.blanc
         )
-        self.label_message.pack(pady=5)
-        zone_haute = tk.Frame(      #en haut: pioche, talon et fondations
-            self.root,
-            bg=self.vert
-        )
-        zone_haute.pack(pady=15)
-        self.frame_pioche = tk.Frame(       #pioche
-            zone_haute,
-            bg=self.vert
-        )
-        self.frame_pioche.pack(side="left", padx=8)
-        self.label_pioche = tk.Label(
-            self.frame_pioche,
-            image=self.fond_carte,
-            text="PIOCHE",
-            compound="center",
-            bg=self.vert,
-            fg=self.blanc,
-            borderwidth=0
-        )
-        self.label_pioche.pack()
-        self.label_pioche.bind(
-            "<Button-1>",
-            lambda event: self.piocher()
-        )
-        self.frame_talon = tk.Frame(        #talon
-            zone_haute,
-            bg=self.vert
-        )
-        self.frame_talon.pack(side="left", padx=8)
-        self.label_talon = tk.Label(
-            self.frame_talon,
-            image=self.fond_carte,
-            text="TALON",
-            compound="center",
-            bg=self.vert,
-            fg="black",
-            borderwidth=0
-        )
-        self.label_talon.pack()
-        self.label_talon.bind(
-            "<Button-1>",
-            lambda event: self.selectionner_talon()
-        )
-        tk.Label(                           #espacement
-            zone_haute,
-            text="",
-            width=5,
-            bg=self.vert
-        ).pack(side="left")
-        self.frames_fondations = []         #fondations
-        for i in range(4):
-            frame = tk.Frame(
-                zone_haute,
-                bg=self.vert
-            )
-            frame.pack(side="left", padx=7)
-            self.frames_fondations.append(frame)
+        self.label_message.pack(pady=4)
 
-        self.zone_colonnes = tk.Frame(      #le reste: colonnes
+        self.canvas = tk.Canvas(        #le plateau centré
             self.root,
-            bg=self.vert
+            width=WIDTH,
+            height=HEIGHT,
+            bg=self.vert,
+            highlightthickness=0
         )
-        self.zone_colonnes.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=15
-        )
-        self.frames_colonnes = []
-        self.fonds_colonnes = []
-        for i in range(7):
-            frame = tk.Frame(
-                self.zone_colonnes,
-                bg=self.vert,
-                width=140,
-                height=480
-            )
-            frame.pack(
-                side="left",
-                padx=3,
-                anchor="n"
-            )
-            frame.pack_propagate(False)
-            fond = tk.Label(
-                frame,
-                image=self.fond_carte,
-                bg=self.vert,
-                borderwidth=0
-            )
-            fond.place(x=5, y=0)
-            fond.bind(
-                "<Button-1>",
-                lambda event, indice=i:
-                self.deplacer_vers_colonne(indice)
-            )
-            self.fonds_colonnes.append(fond)
-            frame.bind(                         #clic sur une colonne vide
-                "<Button-1>",
-                lambda event, indice=i:
-                self.deplacer_vers_colonne(indice)
-            )
-            self.frames_colonnes.append(frame)
+        self.canvas.pack(pady=6)
+
+        self.canvas.bind("<ButtonPress-1>", self.appui)
+        self.canvas.bind("<B1-Motion>", self.glisser)
+        self.canvas.bind("<ButtonRelease-1>", self.relacher)
+
+    # ------------------------------------------------
+    # MESSAGES
+    # ------------------------------------------------
+    def afficher_message(self, texte):
+        self.label_message.config(text=texte, fg=self.blanc)
+
+    def afficher_erreur(self, texte):
+        self.label_message.config(text=texte, fg=self.jaune)
 
     # ------------------------------------------------
     # CHARGEMENT DES IMAGES
@@ -191,34 +134,27 @@ class SolitaireInterface:
             )
         return self.images[chemin]
 
-    def afficher_carte(self, parent, carte, x, y, commande=None):
+    def charger_dos(self):
         """
-        Affiche une carte à une position donnée.
+        Charge le dos des cartes (None si l'image est introuvable).
         """
-        if not carte.est_visible():                 #carte cachée
-            image = self.charger_image("cartes/dos_de_carte.gif")
-            label = tk.Label(
-                parent,
-                image=image,
-                bg=self.vert,
-                borderwidth=0
-            )
+        try:
+            return self.charger_image("cartes/dos_de_carte.gif")
+        except tk.TclError:
+            return None
+
+    def image(self, carte:Carte):
+        """stocke img"""
+        return self.charger_image(carte.get_nom_img())
+
+    def afficher_dos(self, x, y):
+        """
+        Dessine le dos d'une carte (rectangle bleu si pas d'image).
+        """
+        if self.dos_de_carte is not None:
+            self.canvas.create_image(x, y, image=self.dos_de_carte, anchor="nw")
         else:
-            chemin = carte.get_nom_img()            #récupération du chemin de l'image
-            image = self.charger_image(chemin)      #chargement de l'image
-            label = tk.Label(
-                parent,
-                image=image,
-                bg=self.vert,
-                borderwidth=0
-            )
-        label.place(x=x, y=y)           #position de la carte
-        if commande is not None:        #associer une action au clic
-            label.bind(
-                "<Button-1>",
-                commande
-            )
-        return label
+            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, fill="navy", outline="white")
 
     # ------------------------------------------------
     # NOUVELLE PARTIE
@@ -231,10 +167,9 @@ class SolitaireInterface:
         self.jeu.creer_paquet()
         self.jeu.distribuer()
         self.selection = None
-        self.label_message.config(
-            text="Nouvelle partie ! Bonne chance."
-        )
-        self.actualiser_interface()
+        self.drag_items = []
+        self.afficher_message("Nouvelle partie ! Bonne chance.")
+        self.dessiner()
 
     # ------------------------------------------------
     # PIOCHE
@@ -245,290 +180,153 @@ class SolitaireInterface:
         """
         try:
             self.jeu.piocher()
-            self.selection = None
-            self.label_message.config(
-                text="Tu as pioché des cartes."
-            )
-            self.actualiser_interface()
-        except Exception as erreur:
-            messagebox.showerror(
-                "Erreur",
-                str(erreur)
-            )
+            self.afficher_message("Tu as pioché des cartes.")
+        except (MouvementInvalideError, CarteCacheeError) as e:
+            self.afficher_erreur(str(e))
+        self.dessiner()
 
     # ------------------------------------------------
-    # SELECTION DES CARTES
+    # ANNULER
     # ------------------------------------------------
-    def selectionner_carte_colonne(self, indice, carte):
-        """
-        Sélectionne une carte dans une colonne.
-        """
-        if self.selection is not None:
-            self.deplacer_vers_colonne(indice)
-            return
-        if not carte.est_visible():     #vérifie que la carte est visible
-            self.label_message.config(
-                text="Cette carte est cachée."
-            )
-            return
-        self.selection = (
-            "colonne",
-            indice,
-            carte
-        )
-        self.label_message.config(
-            text=f"Carte sélectionnée : {carte}"
-        )
-        self.actualiser_interface()
+    def annuler(self):
+        """annuler un coup"""
+        try:
+            self.jeu.annuler()
+            self.afficher_message("Coup annulé.")
+        except AnnulationError as e:
+            self.afficher_erreur(str(e))
+        self.dessiner()
 
-    def selectionner_talon(self):
-        """
-        Sélectionne la dernière carte du talon.
-        """
-        if self.jeu.talon.est_vide():
-            self.label_message.config(
-                text="Le talon est vide."
-            )
-            return
+    # ------------------------------------------------
+    # AFFICHAGE
+    # ------------------------------------------------
+    def dessiner(self):
+        """affichage"""
+        self.canvas.delete("all")
+        self.zones = []
+        # ------------- COLONNES -------------
+        for i, colonne in enumerate(self.jeu.colonnes):
+            x = MARGE + (6 - i) * ESPACEMENT        #colonne 7 à gauche, colonne 1 à droite
+            y = Y_COLONNES
+            for _ in range(colonne.cachees.taille()):
+                self.afficher_dos(x, y)
+                y += DECALAGE_CACHEE
+            for carte in colonne.cartes_visibles():
+                self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
+                self.zones.append((x, y, x + LARGEUR, y + HAUTEUR, i, carte))
+                y += DECALAGE_VISIBLE
+
+        # ------------- TALON -------------
+        x = MARGE + ESPACEMENT
+        y = Y_HAUT
+        self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="yellow")
         carte = self.jeu.talon.derniere()
-        self.selection = (
-            "talon",
-            None,
-            carte
-        )
-        self.label_message.config(
-            text=f"Carte sélectionnée : {carte}"
-        )
-        self.actualiser_interface()
+        if carte is not None:
+            self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
 
-    def deselectionner(self):
-        """
-        Annule la sélection actuelle.
-        """
-        self.selection = None
-        self.label_message.config(
-            text="Sélection annulée."
-        )
-        self.actualiser_interface()
+        # ------------- FONDATIONS -------------
+        symboles = {"Coeur": "♥", "Carreau": "♦", "Trefle": "♣", "Pique": "♠"}
+        for i, fondation in enumerate(self.jeu.fondations):
+            x = MARGE + (6 - i) * ESPACEMENT
+            y = Y_HAUT
+            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="white")
+            carte = fondation.derniere()
+            if carte is not None:
+                self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
+            else:       #fondation vide : on rappelle sa couleur
+                self.canvas.create_text(x + LARGEUR // 2, y + HAUTEUR // 2,
+                                        text=symboles[self.jeu.couleurs[i]],
+                                        fill="white", font=("Arial", 48))
 
-    # ------------------------------------------------
-    # DEPLACEMENT VERS UNE COLONNE
-    # ------------------------------------------------
-    def deplacer_vers_colonne(self, indice_arrivee):
-        """
-        Déplace la carte sélectionnée vers une colonne.
-        """
-        if self.selection is None:
-            return
-        type_depart, indice_depart, carte = self.selection
-        try:
-            if type_depart == "talon":
-                self.jeu.deplacer_talon_vers_colonne(
-                    indice_arrivee
-                )
-            elif type_depart == "colonne":
-                self.jeu.deplacer_vers_colonne(
-                    indice_depart,
-                    carte,
-                    indice_arrivee
-                )
-            self.selection = None
-            self.label_message.config(
-                text="Déplacement effectué."
-            )
-            self.actualiser_interface()
-            self.verifier_victoire()
-        except Exception as erreur:
-            self.label_message.config(
-                text=str(erreur)
-            )
+        # ------------- PIOCHE -------------
+        x = MARGE
+        y = Y_HAUT
 
-    # ------------------------------------------------
-    # DEPLACEMENT VERS UNE FONDATION
-    # ------------------------------------------------
-    def deplacer_vers_fondation(self, indice_fondation):
-        """
-        Déplace la carte sélectionnée vers une fondation.
-        """
-        if self.selection is None:
-            return
-        type_depart, indice_depart, carte = self.selection
-        try:
-            if type_depart == "talon":
-                self.jeu.deplacer_talon_vers_fondation(
-                    indice_fondation
-                )
-            elif type_depart == "colonne":
-                if carte is not self.jeu.colonnes[      #une seule carte peut rejoindre une fondation
-                    indice_depart
-                ].derniere_visible():
-                    raise ValueError(
-                        "Seule la dernière carte visible "
-                        "peut rejoindre une fondation."
-                    )
-                self.jeu.deplacer_vers_fondation(
-                    indice_depart,
-                    indice_fondation
-                )
-            self.selection = None
-            self.label_message.config(
-                text="Carte déplacée vers la fondation."
-            )
-            self.actualiser_interface()
-            self.verifier_victoire()
-        except Exception as erreur:
-            self.label_message.config(
-                text=str(erreur)
-            )
-
-    # ------------------------------------------------
-    # AFFICHAGE DE LA PIOCHE ET DU TALON
-    # ------------------------------------------------
-    def actualiser_pioche_talon(self):
-        """
-        Actualise l'affichage de la pioche et du talon.
-        """
-        for widget in self.frame_pioche.winfo_children():   #affichage de la pioche
-            widget.destroy()
         if self.jeu.pioche.est_vide():
-            self.label_pioche = tk.Label(
-                self.frame_pioche,
-                image=self.fond_carte,
-                text="PIOCHE\nVide",
-                compound="center",
-                bg=self.vert,
-                borderwidth=0
-            )
+            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="yellow")
         else:
-            self.label_pioche = tk.Label(
-                self.frame_pioche,
-                image=self.charger_image("cartes/dos_de_carte.gif"),
-                bg=self.vert,
-                borderwidth=0
-            )
-        self.label_pioche.pack()
-        self.label_pioche.bind(
-            "<Button-1>",
-            lambda event: self.piocher()
-        )
-        for widget in self.frame_talon.winfo_children():    #affichage du talon
-            widget.destroy()
-        if self.jeu.talon.est_vide():
-            self.label_talon = tk.Label(
-                self.frame_talon,
-                image=self.fond_carte,
-                text="TALON",
-                compound="center",
-                bg=self.vert,
-                borderwidth=0
-            )
-        else:
-            carte = self.jeu.talon.derniere()
-            chemin = carte.get_nom_img()
-            image = self.charger_image(chemin)
-            self.label_talon = tk.Label(
-                self.frame_talon,
-                image=image,
-                bg=self.vert
-            )
-        self.label_talon.pack()
-        self.label_talon.bind(
-            "<Button-1>",
-            lambda event: self.selectionner_talon()
-        )
+            self.afficher_dos(x, y)
+            self.canvas.create_text(x + LARGEUR // 2, y + HAUTEUR // 2, text=str(self.jeu.pioche.taille()),
+                                    fill="white", font=("Arial", 20, "bold"))
 
     # ------------------------------------------------
-    # AFFICHAGE DES FONDATIONS
+    # GLISSER-DEPOSER
     # ------------------------------------------------
-    def actualiser_fondations(self):
-        """
-        Actualise l'affichage des quatre fondations.
-        """
-        for i in range(4):
-            frame = self.frames_fondations[i]
-            for widget in frame.winfo_children():
-                widget.destroy()
-            fondation = self.jeu.fondations[i]
-            if fondation.est_vide():
-                label = tk.Label(
-                    frame,
-                    image=self.fond_carte,
-                    text="FONDATION",
-                    compound="center",
-                    bg=self.vert,
-                    fg="black",
-                    borderwidth=0
-                )
+    def bien_place(self, event, x, y) -> bool:
+        """True si le clic est dans un emplacement de carte"""
+        return x <= event.x <= x + LARGEUR and y <= event.y <= y + HAUTEUR
+
+    def appui(self, event):
+        # --- clic sur la pioche ---
+        if self.bien_place(event, MARGE, Y_HAUT):
+            self.piocher()
+            return
+
+        # --- clic sur le talon ---
+        carte = self.jeu.talon.derniere()
+        if carte is not None and self.bien_place(event, MARGE + ESPACEMENT, Y_HAUT):
+            self.selection = ("talon", None, carte)
+            self.dernier = (event.x, event.y)
+            self.drag_items.append(self.canvas.create_image(MARGE + ESPACEMENT, Y_HAUT, image=self.image(carte), anchor="nw"))
+            return
+
+        # --- clic sur une colonne ---
+        for x1, y1, x2, y2, i, carte in reversed(self.zones):
+            if x1 <= event.x <= x2 and y1 <= event.y <= y2:
+                self.selection = ("colonne", i, carte)
+                self.dernier = (event.x, event.y)
+                # prendre les cartes en dessous de celle selectionnée
+                cartes = self.jeu.colonnes[i].cartes_visibles()
+                suite = cartes[cartes.index(carte):]
+                for k, c in enumerate(suite):
+                    image = self.canvas.create_image(x1, y1 + k * DECALAGE_VISIBLE, image=self.image(c), anchor="nw")
+                    self.drag_items.append(image)
+                return
+
+    def glisser(self, event):
+        dx = event.x - self.dernier[0]
+        dy = event.y - self.dernier[1]
+        for item in self.drag_items:
+            self.canvas.move(item, dx, dy)
+        self.dernier = (event.x, event.y)
+
+    def relacher(self, event):
+        if self.selection is None:
+            return
+        source, depart, carte = self.selection
+        for item in self.drag_items:
+            self.canvas.delete(item)
+        self.drag_items = []
+        self.selection = None
+
+        pos = (event.x - MARGE) // ESPACEMENT
+        try:
+            if event.y < Y_COLONNES:
+                # --- dépôt dans les fondations ---
+                if 0 <= 6 - pos <= 3:
+                    indice = self.jeu.couleurs.index(carte.get_couleur())      #fondation de sa couleur
+                    if source == "colonne":
+                        derniere = self.jeu.colonnes[depart].derniere_visible()
+                        if carte is not derniere:
+                            raise MouvementInvalideError(
+                                "Une seule carte à la fois sur une fondation")
+                        self.jeu.deplacer_vers_fondation(depart, indice)
+                    else:
+                        self.jeu.deplacer_talon_vers_fondation(indice)
+                    self.afficher_message("Carte déplacée vers la fondation.")
             else:
-                carte = fondation.derniere()
-                image = self.charger_image(
-                    carte.get_nom_img()
-                )
-                label = tk.Label(
-                    frame,
-                    image=image,
-                    bg=self.vert
-                )
-            label.pack()
-            label.bind(
-                "<Button-1>",
-                lambda event, indice=i:
-                self.deplacer_vers_fondation(indice)
-            )
-
-    # ------------------------------------------------
-    # AFFICHAGE DES COLONNES
-    # ------------------------------------------------
-    def actualiser_colonnes(self):
-        """
-        Actualise les sept colonnes.
-        """
-        for i in range(7):
-            frame = self.frames_colonnes[i]
-            for widget in frame.winfo_children():       #suppression de l'ancien affichage
-                if widget is not self.fonds_colonnes[i]:
-                    widget.destroy()
-            colonne = self.jeu.colonnes[i]
-            cartes_cachees = colonne.cachees.elements()
-            cartes_visibles = colonne.visibles.elements()
-            position_y = 0
-            for carte in cartes_cachees:       #affichage des cartes cachées
-                self.afficher_carte(
-                    frame,
-                    carte,
-                    5,
-                    position_y
-                )
-                position_y += 22
-            for carte in cartes_visibles:       #affichage des cartes visibles
-                self.afficher_carte(
-                    frame,
-                    carte,
-                    5,
-                    position_y,
-                    lambda event, indice=i, c=carte:
-                    self.selectionner_carte_colonne(
-                        indice,
-                        c
-                    )
-                )
-                position_y += 28
-            frame.bind(     #clic sur la zone vide de la colonne
-                "<Button-1>",
-                lambda event, indice=i:
-                self.deplacer_vers_colonne(indice)
-            )
-
-    # ------------------------------------------------
-    # ACTUALISATION GENERALE
-    # ------------------------------------------------
-    def actualiser_interface(self):
-        """
-        Actualise toutes les zones de l'interface.
-        """
-        self.actualiser_pioche_talon()
-        self.actualiser_fondations()
-        self.actualiser_colonnes()
+                # --- dépôt dans les colonnes ---
+                arrivee = 6 - pos
+                if 0 <= arrivee <= 6 and not (source == "colonne" and arrivee == depart):
+                    if source == "colonne":
+                        self.jeu.deplacer_vers_colonne(depart, carte, arrivee)
+                    else:
+                        self.jeu.deplacer_talon_vers_colonne(arrivee)
+                    self.afficher_message("Déplacement effectué.")
+        except (MouvementInvalideError, CarteCacheeError) as e:
+            self.afficher_erreur(str(e))
+        self.dessiner()
+        self.verifier_victoire()
 
     # ------------------------------------------------
     # VICTOIRE

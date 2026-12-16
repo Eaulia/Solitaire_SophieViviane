@@ -87,6 +87,14 @@ class Colonne:
         carte.set_etat(False)
         self.cachees.empiler(carte)
 
+    def cartes_visibles(self):
+        l = []
+        for _ in range(self.visibles.taille()):
+            carte = self.visibles.defiler()
+            l.append(carte)
+            self.visibles.enfiler(carte)
+        return l
+
     def __repr__(self) -> str:
         texte = "[??]" * self.cachees.taille()
         for _ in range(self.visibles.taille()):

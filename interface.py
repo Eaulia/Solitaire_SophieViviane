@@ -11,7 +11,7 @@ from game.carte import Carte
 from exceptions import MouvementInvalideError, CarteCacheeError, AnnulationError
 
 # ------------------------------------------------
-# DIMENSIONS : seule chose à modifier = la taille d'une carte
+# DIMENSIONS
 # ------------------------------------------------
 LARGEUR = 130
 HAUTEUR = 181
@@ -206,7 +206,7 @@ class SolitaireInterface:
         self.zones = []
         # ------------- COLONNES -------------
         for i, colonne in enumerate(self.jeu.colonnes):
-            x = MARGE + (6 - i) * ESPACEMENT        #colonne 7 à gauche, colonne 1 à droite
+            x = MARGE + i * ESPACEMENT
             y = Y_COLONNES
             for _ in range(colonne.cachees.taille()):
                 self.afficher_dos(x, y)
@@ -316,7 +316,7 @@ class SolitaireInterface:
                     self.afficher_message("Carte déplacée vers la fondation.")
             else:
                 # --- dépôt dans les colonnes ---
-                arrivee = 6 - pos
+                arrivee = pos
                 if 0 <= arrivee <= 6 and not (source == "colonne" and arrivee == depart):
                     if source == "colonne":
                         self.jeu.deplacer_vers_colonne(depart, carte, arrivee)

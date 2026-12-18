@@ -30,20 +30,21 @@ Règles du jeu :
 ## Structure du projet
 
 ```
-solitaire/
-├── main.py           # base
-├── pile.py           # classe Pile
-├── file.py           # classe File
-├── carte.py          # classe Carte
-├── exceptions.py     # PileVideError, FileVideError, MouvementInvalideError, CarteCacheeError, BooleenError
-├── jeu.py            # logique du jeu 
-├── interface.py      # affichage Tkinter
-|
-└── cartes/
-    ├── carreau       # gif couleur carreau
-    ├── coeur         # gif couleur coeur
-    ├── pique         # gif couleur pique
-    └── trefle        # gif couleur trefle
+main.py            base
+interface.py       interface Tkinter (affichage + glisser-déposer)
+exceptions.py      exceptions du jeu
+game/
+  carte.py         Carte (état caché/visible privé)
+  colonne.py       Colonne = Pile (cachées) + File (visibles)
+  talon.py         Talon (File)
+  fondation.py     Fondation (File)
+  verification.py  règles du jeu
+  action.py        Action (pour annuler)
+  jeu.py           logique du jeu, historique = Pile d'actions
+fonctions/
+  pile.py          structure Pile
+  file.py          structure File
+cartes/            images
 ```
 
 ## Contributeurs

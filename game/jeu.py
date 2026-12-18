@@ -89,7 +89,9 @@ class Jeu:
             # vérifie que le talon contient des cartes
             if not self.talon.est_vide():
                 self.retourner_talon()
+                self.enregistrer_action("retourner_talon", None)
             return
+        nb = 0
         for _ in range(3):      #3 cartes max
             # arrête si pioche vide
             if self.pioche.est_vide():
@@ -97,6 +99,8 @@ class Jeu:
             carte = self.pioche.depiler()   #retire une carte de la pioche
             carte.set_etat(True)    #retourne la carte face visible
             self.talon.ajouter(carte)   #ajoute la carte au talon
+            nb += 1
+        self.enregistrer_action("pioche", None, None, nb)
 
     def deplacer_vers_fondation(self, indice_colonne, indice_fondation):
         """
@@ -189,7 +193,7 @@ class Jeu:
             indice_colonne
         )
 
-    def enregistrer_action(self, type_action, carte, depart, arrivee, carte_retournee=None):
+    def enregistrer_action(self, type_action, carte, depart=None, arrivee=None, carte_retournee=None):
         """
         Enregistre un déplacement dans l'historique.
         """
@@ -242,3 +246,15 @@ class Jeu:
             fondation = self.fondations[action.arrivee]
             carte = fondation.retirer_derniere()
             self.talon.ajouter(carte)
+
+        elif action.type_action == "pioche":
+            for _ in range(action.arrivee):
+                carte = self.talon.retirer_derniere()
+                carte.set_etat(False)
+                self.pioche.empiler(carte)
+
+        elif action.type_action == "retourner_talon":
+            while not self.pioche.est_vide():
+                carte = self.pioche.depiler()
+                carte.set_etat(True)
+                self.talon.ajouter(carte)

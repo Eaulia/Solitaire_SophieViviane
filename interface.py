@@ -10,25 +10,25 @@ from game.jeu import Jeu
 from game.carte import Carte
 from exceptions import MouvementInvalideError, CarteCacheeError, AnnulationError
 
-# ------------------------------------------------
-# DIMENSIONS
-# ------------------------------------------------
-LARGEUR = 130
-HAUTEUR = 181
-
-MARGE = int(LARGEUR * 0.15)                 # espace entre les cartes et les bords
-ESPACEMENT = LARGEUR + MARGE                # distance entre deux colonnes
-DECALAGE_CACHEE = int(HAUTEUR * 0.11)       # décalage des cartes face cachée
-DECALAGE_VISIBLE = int(HAUTEUR * 0.25)      # décalage des cartes face visible
-
-Y_HAUT = MARGE                              # ligne du haut (pioche, talon, fondations)
-Y_COLONNES = Y_HAUT + HAUTEUR + MARGE       # ligne des colonnes
-
-WIDTH = MARGE + 7 * ESPACEMENT              # 7 colonnes
-HEIGHT = Y_COLONNES + HAUTEUR * 3           # place pour de longues colonnes
-
 class SolitaireInterface:
     def __init__(self):
+        # ------------------------------------------------
+        # DIMENSIONS : seule chose à modifier = la taille d'une carte
+        # ------------------------------------------------
+        self.largeur = 130
+        self.hauteur = 181
+
+        self.marge = int(self.largeur * 0.15)                   # espace entre les cartes et les bords
+        self.espacement = self.largeur + self.marge             # distance entre deux colonnes
+        self.decalage_cachee = int(self.hauteur * 0.11)         # décalage des cartes face cachée
+        self.decalage_visible = int(self.hauteur * 0.25)        # décalage des cartes face visible
+
+        self.y_haut = self.marge                                # ligne du haut (pioche, talon, fondations)
+        self.y_colonnes = self.y_haut + self.hauteur + self.marge   # ligne des colonnes
+
+        self.width = self.marge + 7 * self.espacement           # 7 colonnes
+        self.height = self.y_colonnes + self.hauteur * 3        # place pour de longues colonnes
+
         #création de la fenêtre principale
         self.root = tk.Tk()
         self.root.title("Solitaire Sophie et Viviane")
@@ -101,8 +101,8 @@ class SolitaireInterface:
 
         self.canvas = tk.Canvas(        #le plateau centré
             self.root,
-            width=WIDTH,
-            height=HEIGHT,
+            width=self.width,
+            height=self.height,
             bg=self.vert,
             highlightthickness=0
         )
@@ -154,7 +154,7 @@ class SolitaireInterface:
         if self.dos_de_carte is not None:
             self.canvas.create_image(x, y, image=self.dos_de_carte, anchor="nw")
         else:
-            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, fill="navy", outline="white")
+            self.canvas.create_rectangle(x, y, x + self.largeur, y + self.hauteur, fill="navy", outline="white")
 
     # ------------------------------------------------
     # NOUVELLE PARTIE
@@ -206,20 +206,20 @@ class SolitaireInterface:
         self.zones = []
         # ------------- COLONNES -------------
         for i, colonne in enumerate(self.jeu.colonnes):
-            x = MARGE + i * ESPACEMENT
-            y = Y_COLONNES
+            x = self.marge + i * self.espacement
+            y = self.y_colonnes
             for _ in range(colonne.cachees.taille()):
                 self.afficher_dos(x, y)
-                y += DECALAGE_CACHEE
+                y += self.decalage_cachee
             for carte in colonne.cartes_visibles():
                 self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
-                self.zones.append((x, y, x + LARGEUR, y + HAUTEUR, i, carte))
-                y += DECALAGE_VISIBLE
+                self.zones.append((x, y, x + self.largeur, y + self.hauteur, i, carte))
+                y += self.decalage_visible
 
         # ------------- TALON -------------
-        x = MARGE + ESPACEMENT
-        y = Y_HAUT
-        self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="yellow")
+        x = self.marge + self.espacement
+        y = self.y_haut
+        self.canvas.create_rectangle(x, y, x + self.largeur, y + self.hauteur, outline="yellow")
         carte = self.jeu.talon.derniere()
         if carte is not None:
             self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
@@ -227,26 +227,26 @@ class SolitaireInterface:
         # ------------- FONDATIONS -------------
         symboles = {"Coeur": "♥", "Carreau": "♦", "Trefle": "♣", "Pique": "♠"}
         for i, fondation in enumerate(self.jeu.fondations):
-            x = MARGE + (6 - i) * ESPACEMENT
-            y = Y_HAUT
-            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="white")
+            x = self.marge + (6 - i) * self.espacement
+            y = self.y_haut
+            self.canvas.create_rectangle(x, y, x + self.largeur, y + self.hauteur, outline="white")
             carte = fondation.derniere()
             if carte is not None:
                 self.canvas.create_image(x, y, image=self.image(carte), anchor="nw")
             else:       #fondation vide : on rappelle sa couleur
-                self.canvas.create_text(x + LARGEUR // 2, y + HAUTEUR // 2,
+                self.canvas.create_text(x + self.largeur // 2, y + self.hauteur // 2,
                                         text=symboles[self.jeu.couleurs[i]],
                                         fill="white", font=("Arial", 48))
 
         # ------------- PIOCHE -------------
-        x = MARGE
-        y = Y_HAUT
+        x = self.marge
+        y = self.y_haut
 
         if self.jeu.pioche.est_vide():
-            self.canvas.create_rectangle(x, y, x + LARGEUR, y + HAUTEUR, outline="yellow")
+            self.canvas.create_rectangle(x, y, x + self.largeur, y + self.hauteur, outline="yellow")
         else:
             self.afficher_dos(x, y)
-            self.canvas.create_text(x + LARGEUR // 2, y + HAUTEUR // 2, text=str(self.jeu.pioche.taille()),
+            self.canvas.create_text(x + self.largeur // 2, y + self.hauteur // 2, text=str(self.jeu.pioche.taille()),
                                     fill="white", font=("Arial", 20, "bold"))
 
     # ------------------------------------------------
@@ -254,20 +254,20 @@ class SolitaireInterface:
     # ------------------------------------------------
     def bien_place(self, event, x, y) -> bool:
         """True si le clic est dans un emplacement de carte"""
-        return x <= event.x <= x + LARGEUR and y <= event.y <= y + HAUTEUR
+        return x <= event.x <= x + self.largeur and y <= event.y <= y + self.hauteur
 
     def appui(self, event):
         # --- clic sur la pioche ---
-        if self.bien_place(event, MARGE, Y_HAUT):
+        if self.bien_place(event, self.marge, self.y_haut):
             self.piocher()
             return
 
         # --- clic sur le talon ---
         carte = self.jeu.talon.derniere()
-        if carte is not None and self.bien_place(event, MARGE + ESPACEMENT, Y_HAUT):
+        if carte is not None and self.bien_place(event, self.marge + self.espacement, self.y_haut):
             self.selection = ("talon", None, carte)
             self.dernier = (event.x, event.y)
-            self.drag_items.append(self.canvas.create_image(MARGE + ESPACEMENT, Y_HAUT, image=self.image(carte), anchor="nw"))
+            self.drag_items.append(self.canvas.create_image(self.marge + self.espacement, self.y_haut, image=self.image(carte), anchor="nw"))
             return
 
         # --- clic sur une colonne ---
@@ -279,7 +279,7 @@ class SolitaireInterface:
                 cartes = self.jeu.colonnes[i].cartes_visibles()
                 suite = cartes[cartes.index(carte):]
                 for k, c in enumerate(suite):
-                    image = self.canvas.create_image(x1, y1 + k * DECALAGE_VISIBLE, image=self.image(c), anchor="nw")
+                    image = self.canvas.create_image(x1, y1 + k * self.decalage_visible, image=self.image(c), anchor="nw")
                     self.drag_items.append(image)
                 return
 
@@ -299,9 +299,9 @@ class SolitaireInterface:
         self.drag_items = []
         self.selection = None
 
-        pos = (event.x - MARGE) // ESPACEMENT
+        pos = (event.x - self.marge) // self.espacement
         try:
-            if event.y < Y_COLONNES:
+            if event.y < self.y_colonnes:
                 # --- dépôt dans les fondations ---
                 if 0 <= 6 - pos <= 3:
                     indice = self.jeu.couleurs.index(carte.get_couleur())      #fondation de sa couleur

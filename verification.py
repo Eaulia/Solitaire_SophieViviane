@@ -55,14 +55,14 @@ class Verif:
             return False
         colonne = self.jeu.colonnes[indice_colonne]
         if colonne.visibles.est_vide():     #colonne vide juste roi
-            return carte.get_valeur() == "Roi"
+            return carte.get_valeur() == "Roi" # c'est un roi ?
         derniere = colonne.derniere_visible()
         couleurs_differentes = (
             carte.est_rouge() != derniere.est_rouge()
-        )
+        ) # la couleur est différente de la précédente ?
         valeur_correcte = (
             self.ordre[carte.get_valeur()]
             == self.ordre[derniere.get_valeur()] - 1
-        )
+        ) # la valeur est celle de la valeur précédente - 1 ?
         return couleurs_differentes and valeur_correcte
 

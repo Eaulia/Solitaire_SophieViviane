@@ -65,3 +65,4 @@ class Verif:
             == self.ordre[derniere.get_valeur()] - 1
         )
         return couleurs_differentes and valeur_correcte
+
